@@ -363,7 +363,10 @@ async def _get_manifest(
     _check_quarantine(ident, repo)
     served = await reg.get_manifest(session, target, repo, reference, head=head)
     manifest = served.manifest
-    if not _accepts(request.headers.get("accept"), manifest.media_type):
+    # docker and containerd send the Accept list as several separate Accept
+    # headers; Headers.get() returns only the first, so join them all.
+    accept = ", ".join(request.headers.getlist("accept"))
+    if not _accepts(accept or None, manifest.media_type):
         # The spec: a manifest in a format the client did not list is, for
         # that client, not there. Serving it anyway hands an old client a
         # document it cannot parse (an index to one that only reads
@@ -441,6 +444,8 @@ def _accepts(header: str | None, media_type: str) -> bool:
     docker, containerd and podman list all four manifest types, so they are
     unaffected; a client that lists only single-platform types is told an
     index is not there rather than handed one. ``q=0`` excludes a type.
+    Clients may split the list over several Accept headers (docker and
+    containerd do); the caller joins them into one before calling this.
     """
     if not header or not header.strip():
         return True

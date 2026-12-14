@@ -446,6 +446,41 @@ class TestAcceptNegotiation:
         resp = await client.get("/v2/multi/manifests/1", headers=headers)
         assert resp.status_code == 200
 
+    async def test_accept_split_across_headers(self, docker_env):
+        """docker and containerd send the Accept list as several separate
+        Accept headers, one media type each; all of them must count."""
+        client, fake = docker_env
+        amd = Image.build("amd")
+        body, _ = index_of((amd, "linux/amd64"))
+        fake.add_index("library/multi", "1", body, amd)
+        headers = await anon(client, "multi")
+        split = [("Accept", kind.strip()) for kind in DOCKER_ACCEPT.split(",")]
+        resp = await client.get(
+            "/v2/multi/manifests/1", headers=[*split, *headers.items()]
+        )
+        assert resp.status_code == 200, resp.text
+        resp = await client.get(
+            f"/v2/multi/manifests/{amd.digest}", headers=[*split, *headers.items()]
+        )
+        assert resp.status_code == 200, resp.text
+
+    async def test_accept_split_across_headers_without_index_is_unknown(self, docker_env):
+        """Split headers do not widen the list: several Accept headers that
+        between them never name the index type still get MANIFEST_UNKNOWN."""
+        client, fake = docker_env
+        amd = Image.build("amd")
+        body, _ = index_of((amd, "linux/amd64"))
+        fake.add_index("library/multi", "1", body, amd)
+        headers = await anon(client, "multi")
+        split = [
+            ("Accept", "application/vnd.docker.distribution.manifest.v2+json"),
+            ("Accept", "application/vnd.oci.image.manifest.v1+json"),
+            *headers.items(),
+        ]
+        resp = await client.get("/v2/multi/manifests/1", headers=split)
+        assert resp.status_code == 404
+        assert resp.json()["errors"][0]["code"] == "MANIFEST_UNKNOWN"
+
     async def test_an_excluded_media_type_is_unknown(self, docker_env):
         client, fake = docker_env
         amd = Image.build("amd")
