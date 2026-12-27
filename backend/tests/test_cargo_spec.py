@@ -10,13 +10,13 @@ import hashlib
 from datetime import UTC, datetime
 
 import httpx
-import orjson
 import pytest
 import pytest_asyncio
 import respx
 from httpx import ASGITransport, AsyncClient
 
 from app import db as db_module
+from app.core import jsonio
 from app.core.naming import (
     cargo_crate_filename,
     cargo_index_path,
@@ -112,7 +112,7 @@ class TestCargoNaming:
 # --------------------------------------------------------------------------- #
 INDEX_BODY = "\n".join(
     [
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "name": "serde",
                 "vers": "1.0.0",
@@ -122,7 +122,7 @@ INDEX_BODY = "\n".join(
                 "yanked": False,
             }
         ).decode(),
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "name": "serde",
                 "vers": "1.0.1",
@@ -284,12 +284,12 @@ class TestCargoRender:
         body = cargo_render.render_index(package)
         lines = body.strip().split("\n")
         assert len(lines) == 2
-        assert [orjson.loads(line)["vers"] for line in lines] == ["1.0.0", "1.0.1"]
+        assert [jsonio.loads(line)["vers"] for line in lines] == ["1.0.0", "1.0.1"]
 
     def test_entries_are_ordered_by_semver(self):
         package = cargo_package(versions=(("1.10.0", {}), ("1.9.0", {}), ("1.0.0", {})))
         versions = [
-            orjson.loads(line)["vers"] for line in cargo_render.render_index(package).strip().split("\n")
+            jsonio.loads(line)["vers"] for line in cargo_render.render_index(package).strip().split("\n")
         ]
         assert versions == ["1.0.0", "1.9.0", "1.10.0"]
 
@@ -304,7 +304,7 @@ class TestCargoRender:
             "features2": {"derive": ["dep:serde_derive"]},
         }
         package = cargo_package(versions=(("1.0.0", stored),))
-        entry = orjson.loads(cargo_render.render_index(package).strip())
+        entry = jsonio.loads(cargo_render.render_index(package).strip())
         assert entry["deps"] == stored["deps"]
         assert entry["features"] == {"std": []}
         assert entry["features2"] == {"derive": ["dep:serde_derive"]}
@@ -312,20 +312,20 @@ class TestCargoRender:
 
     def test_checksum_comes_from_the_stored_file(self):
         package = cargo_package()
-        entry = orjson.loads(cargo_render.render_index(package).strip())
+        entry = jsonio.loads(cargo_render.render_index(package).strip())
         assert entry["cksum"] == "c" * 64
 
     def test_deps_and_features_are_always_present(self):
         """Cargo treats a missing `deps` as a parse error, not as 'none'."""
         package = cargo_package(versions=(("1.0.0", {}),))
-        entry = orjson.loads(cargo_render.render_index(package).strip())
+        entry = jsonio.loads(cargo_render.render_index(package).strip())
         assert entry["deps"] == []
         assert entry["features"] == {}
 
     def test_a_blocked_version_is_marked_yanked(self):
         package = cargo_package(versions=(("1.0.0", {}), ("1.0.1", {})))
         body = cargo_render.render_index(package, blocked_versions={"1.0.1"})
-        entries = {orjson.loads(line)["vers"]: orjson.loads(line) for line in body.strip().split("\n")}
+        entries = {jsonio.loads(line)["vers"]: jsonio.loads(line) for line in body.strip().split("\n")}
         assert entries["1.0.0"]["yanked"] is False
         # The index has no other "do not select this" signal, and the download
         # route refuses it outright regardless.
@@ -347,7 +347,7 @@ CRATE_SHA256 = hashlib.sha256(CRATE).hexdigest()
 
 PROXY_INDEX = "\n".join(
     [
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "name": "leftpad",
                 "vers": "1.0.0",
@@ -419,7 +419,7 @@ class TestCargoProxy:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/plain")
 
-        entry = orjson.loads(response.text.strip())
+        entry = jsonio.loads(response.text.strip())
         assert entry["name"] == "leftpad"
         assert entry["vers"] == "1.0.0"
         assert entry["cksum"] == CRATE_SHA256
