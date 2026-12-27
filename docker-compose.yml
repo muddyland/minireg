@@ -230,7 +230,7 @@ services:
       KEV_FEED_URL: ${KEV_FEED_URL:-https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json}
 
       # -- limits -------------------------------------------------------------
-      MAX_PUBLISH_BYTES: ${MAX_PUBLISH_BYTES:-268435456}
+      MAX_PUBLISH_BYTES: ${MAX_PUBLISH_BYTES:-167772160}
       MAX_METADATA_BYTES: ${MAX_METADATA_BYTES:-100663296}
       MAX_ARTIFACT_BYTES: ${MAX_ARTIFACT_BYTES:-2147483648}
       STORAGE_QUOTA_BYTES: ${STORAGE_QUOTA_BYTES:-0}

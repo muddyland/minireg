@@ -317,12 +317,18 @@ class TestPublishIntegrity:
 
 
 class TestUploadLimits:
-    async def test_oversized_body_is_refused_before_it_is_read(self, env):
+    def test_default_publish_cap_is_160_mib(self):
+        from app.config import Settings
+
+        assert Settings().max_publish_bytes == 160 * 1024 * 1024
+
+    @pytest.mark.parametrize("method,path", [("put", "/npm/internal-lib"), ("post", "/pypi/")])
+    async def test_oversized_body_is_refused_before_it_is_read(self, env, method, path):
         client, tokens = env
         from app.config import settings
 
-        response = await as_user(client, tokens["alice"]).put(
-            "/npm/internal-lib",
+        response = await getattr(as_user(client, tokens["alice"]), method)(
+            path,
             content=b"{}",
             headers={"content-length": str(settings.max_publish_bytes + 1)},
         )
