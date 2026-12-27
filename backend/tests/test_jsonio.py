@@ -2,6 +2,7 @@
 
 import enum
 import json
+import tracemalloc
 import uuid
 from datetime import UTC, datetime
 
@@ -66,3 +67,32 @@ def test_nested_arrays_round_trip(depth, padding):
     for _ in range(depth):
         value = [value]
     assert jsonio.loads(jsonio.dumps(value)) == value
+
+
+def test_loads_surrogate_check_does_not_copy_the_document():
+    # One literal and one escaped emoji must not make loads re-encode an
+    # 8 MB document: that copy alone pushed a publish past the memory limit.
+    head = b'{"data": "'
+    tail = b'", "lit": "\xf0\x9f\x98\x80", "esc": "\\ud83d\\ude00"}'
+    raw = head + b"a" * (8 * 1024 * 1024 - len(head) - len(tail)) + tail
+    tracemalloc.start()
+    try:
+        value = jsonio.loads(raw)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert value["lit"] == value["esc"] == "\U0001f600"
+    assert peak < 7 * len(raw)
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda depth: b"[" * depth + b"1" + b"]" * depth,
+        lambda depth: b'{"a":' * depth + b"1" + b"}" * depth,
+    ],
+)
+def test_loads_depth_limit(make):
+    assert jsonio.loads(make(1024)) is not None
+    with pytest.raises(jsonio.JSONDecodeError):
+        jsonio.loads(make(1025))

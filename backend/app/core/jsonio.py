@@ -11,7 +11,7 @@ strict behaviour callers and clients rely on:
   Infinity, numbers too large for a float and lone surrogates are refused. A
   lone surrogate would only fail later, when it is stored or sent;
 * every way a document can be unreadable raises :class:`JSONDecodeError`,
-  including nesting too deep for the parser;
+  including nesting deeper than 1024 levels, as orjson refused;
 * output is compact UTF-8 bytes, and NaN and Infinity are written as null.
 """
 
@@ -27,6 +27,35 @@ __all__ = ["JSONDecodeError", "dumps", "loads"]
 
 
 _SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
+
+MAX_DEPTH = 1024  # orjson's limit
+
+
+def _check(value: Any) -> None:
+    """Refuse lone surrogates and over-deep nesting, without re-encoding the document.
+
+    Breadth-first so a very deep document is refused by the depth counter
+    before any recursive walk can exhaust the stack, and so only the
+    strings actually parsed are encoded, not a copy of the whole document.
+    """
+    level = [value]
+    depth = 0
+    while level:
+        below: list[Any] = []
+        for item in level:
+            if isinstance(item, str):
+                if not item.isascii():
+                    item.encode("utf-8")
+            elif isinstance(item, dict):
+                below.extend(item)
+                below.extend(item.values())
+            elif isinstance(item, list):
+                below.extend(item)
+        if any(isinstance(i, dict | list) for i in level):
+            depth += 1
+            if depth > MAX_DEPTH:
+                raise ValueError("nested too deeply")
+        level = below
 
 
 def _parse_float(text: str) -> float:
@@ -44,9 +73,8 @@ def loads(data: bytes | bytearray | str) -> Any:
     try:
         text = data if isinstance(data, str) else data.decode("utf-8")
         value = json.loads(text, parse_constant=_refuse_constant, parse_float=_parse_float)
-        if _SURROGATE_ESCAPE.search(text):
-            # Pairs have become one character by now; encoding fails on a lone half.
-            json.dumps(value, ensure_ascii=False).encode("utf-8")
+        if _SURROGATE_ESCAPE.search(text) or text.count("[") + text.count("{") > MAX_DEPTH:
+            _check(value)
         return value
     except JSONDecodeError:
         raise
