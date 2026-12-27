@@ -100,7 +100,7 @@ test:backend:
     # ...and again as prod, which is the configuration that actually ships:
     # the startup guards only run in that mode.
     - ENVIRONMENT=prod python -c "import app.main; print('app import OK (prod)')"
-    - pytest -q --tb=short --junitxml=report.xml
+    - pytest -q --tb=short -n 4 --dist loadfile --junitxml=report.xml
   artifacts:
     when: always
     reports:
@@ -177,6 +177,8 @@ build:image:
     IMAGE_REPO: $CI_REGISTRY_IMAGE
     IMAGE_DOCKERFILE: Dockerfile
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: '$CI_COMMIT_REF_NAME == "main"'
     - if: '$CI_COMMIT_TAG'
     - exists: [Dockerfile]
@@ -190,6 +192,8 @@ build:scanner:
     IMAGE_REPO: $CI_REGISTRY_IMAGE/scanner
     IMAGE_DOCKERFILE: scanner/Dockerfile
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: '$CI_COMMIT_REF_NAME == "main"'
     - if: '$CI_COMMIT_TAG'
     - exists: [scanner/Dockerfile]
