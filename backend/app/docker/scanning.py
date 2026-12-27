@@ -20,9 +20,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import orjson
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import jsonio
 
 from ..config import settings
 from ..core.metrics import bump
@@ -243,8 +244,8 @@ def parse_report(raw: bytes, policy: ImagePolicy) -> ParsedReport:
     if len(raw) > MAX_REPORT_BYTES:
         raise ReportInvalid(f"report exceeds {MAX_REPORT_BYTES} bytes")
     try:
-        doc = orjson.loads(raw)
-    except orjson.JSONDecodeError as exc:
+        doc = jsonio.loads(raw)
+    except jsonio.JSONDecodeError as exc:
         raise ReportInvalid("report is not JSON") from exc
     if not isinstance(doc, dict) or not isinstance(doc.get("Results", []), list):
         raise ReportInvalid("report is not a Trivy JSON report")
@@ -326,8 +327,8 @@ def validate_sbom(raw: bytes) -> None:
     if len(raw) > MAX_SBOM_BYTES:
         raise ReportInvalid(f"SBOM exceeds {MAX_SBOM_BYTES} bytes")
     try:
-        doc = orjson.loads(raw)
-    except orjson.JSONDecodeError as exc:
+        doc = jsonio.loads(raw)
+    except jsonio.JSONDecodeError as exc:
         raise ReportInvalid("SBOM is not JSON") from exc
     if not isinstance(doc, dict) or doc.get("bomFormat") != "CycloneDX":
         raise ReportInvalid("SBOM is not a CycloneDX document")

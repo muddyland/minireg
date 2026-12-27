@@ -20,8 +20,9 @@ import secrets
 import time
 from typing import Any
 
-import orjson
 import redis.asyncio as aioredis
+
+from app.core import jsonio
 
 from ..config import settings
 
@@ -160,8 +161,8 @@ async def cache_get_json(key: str) -> Any | None:
     if raw is None:
         return None
     try:
-        return orjson.loads(raw)
-    except orjson.JSONDecodeError:
+        return jsonio.loads(raw)
+    except jsonio.JSONDecodeError:
         return None
 
 
@@ -170,7 +171,7 @@ async def cache_set_json(key: str, value: Any, ttl: int) -> None:
     if client is None:
         return
     try:
-        await client.set(key, orjson.dumps(value), ex=ttl)
+        await client.set(key, jsonio.dumps(value), ex=ttl)
     except Exception as exc:
         _trip(exc)
 

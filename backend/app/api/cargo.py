@@ -27,10 +27,11 @@ import hashlib
 import logging
 import time
 
-import orjson
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import jsonio
 
 from ..config import settings
 from ..core.cache import cache_get_json, cache_set_json
@@ -51,7 +52,7 @@ ECOSYSTEM = Ecosystem.cargo
 
 def json_response(payload, status_code: int = 200) -> Response:
     return Response(
-        content=orjson.dumps(payload), status_code=status_code, media_type="application/json"
+        content=jsonio.dumps(payload), status_code=status_code, media_type="application/json"
     )
 
 
@@ -111,7 +112,7 @@ async def index_config(
     request: Request, identity: Identity = Depends(rate_limited_read)
 ) -> Response:
     return index_response(
-        request, orjson.dumps(cargo_render.render_config_json()), "application/json"
+        request, jsonio.dumps(cargo_render.render_config_json()), "application/json"
     )
 
 

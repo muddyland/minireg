@@ -24,11 +24,12 @@ import logging
 import time
 from datetime import UTC, datetime
 
-import orjson
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import jsonio
 
 from ..config import settings
 from ..core.cache import cache_get_json, cache_set_json
@@ -49,7 +50,7 @@ ECOSYSTEM = Ecosystem.pypi
 
 def json_response(payload, status_code: int = 200, content_type: str | None = None) -> Response:
     return Response(
-        content=orjson.dumps(payload),
+        content=jsonio.dumps(payload),
         status_code=status_code,
         media_type=content_type or "application/json",
     )
@@ -82,7 +83,7 @@ def simple_response(request: Request, body: str | bytes, media_type: str) -> Res
 
 
 def simple_json_response(request: Request, payload) -> Response:
-    return simple_response(request, orjson.dumps(payload), pypi_render.JSON_CONTENT_TYPE)
+    return simple_response(request, jsonio.dumps(payload), pypi_render.JSON_CONTENT_TYPE)
 
 
 def upload_error(message: str, status_code: int) -> PlainTextResponse:

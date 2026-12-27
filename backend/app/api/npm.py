@@ -34,12 +34,13 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-import orjson
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
+
+from app.core import jsonio
 
 from ..config import settings
 from ..core.cache import cache_get_bytes, cache_get_json, cache_set_bytes, cache_set_json
@@ -71,9 +72,9 @@ PACKUMENT_CACHE_MAX_BYTES = 1024 * 1024
 
 
 def json_response(payload: Any, status_code: int = 200, headers: dict | None = None) -> Response:
-    """orjson is ~5x faster than the stdlib encoder, and packuments are big."""
+    """Encode a packument through app.core.jsonio; packuments are big."""
     return Response(
-        content=orjson.dumps(payload),
+        content=jsonio.dumps(payload),
         status_code=status_code,
         media_type="application/json",
         headers=headers,
@@ -850,8 +851,8 @@ async def update_packument(
     """
     name = npm_path_to_name(package_name)
     try:
-        body = orjson.loads(await request.body())
-    except orjson.JSONDecodeError:
+        body = jsonio.loads(await request.body())
+    except jsonio.JSONDecodeError:
         return npm_error("request body is not valid JSON", status.HTTP_400_BAD_REQUEST)
     if not isinstance(body, dict):
         return npm_error("request body must be a JSON object", status.HTTP_400_BAD_REQUEST)
@@ -982,8 +983,8 @@ async def publish(
 ) -> Response:
     name = npm_path_to_name(package_name)
     try:
-        body = orjson.loads(await request.body())
-    except orjson.JSONDecodeError:
+        body = jsonio.loads(await request.body())
+    except jsonio.JSONDecodeError:
         return npm_error("request body is not valid JSON", status.HTTP_400_BAD_REQUEST)
 
     try:
@@ -1617,7 +1618,7 @@ async def _version_response(
     )
     return document_response(
         request,
-        orjson.dumps(npm_render.render_version_document(package, version_row)),
+        jsonio.dumps(npm_render.render_version_document(package, version_row)),
         content_type=npm_render.FULL_CONTENT_TYPE,
     )
 
@@ -1711,7 +1712,7 @@ async def _packument_response(
             if remaining:
                 document["dist-tags"]["latest"] = remaining
 
-    body = orjson.dumps(document)
+    body = jsonio.dumps(document)
     del document
     # Size-capped: the cache shares a fixed memory budget (allkeys-lru) with
     # herd-guard locks and rate-limit counters, which a few large documents

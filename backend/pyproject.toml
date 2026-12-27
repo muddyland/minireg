@@ -19,7 +19,6 @@ dependencies = [
     "itsdangerous>=2.2.0",
     "python-multipart>=0.0.12",
     "packaging>=24.1",
-    "orjson>=3.10.7",
     "aiofiles>=24.1.0",
     "cryptography>=43.0.0",
 ]

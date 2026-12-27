@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import orjson
+from app.core import jsonio
 
 from ..config import settings
 from ..core.naming import normalize_cargo_name, order_version_rows
@@ -118,7 +118,7 @@ def render_index(package: Package, *, blocked_versions: set[str] | None = None) 
     """
     blocked = blocked_versions or set()
     lines = [
-        orjson.dumps(
+        jsonio.dumps(
             render_index_entry(package, version_row, blocked=version_row.version in blocked)
         ).decode()
         for version_row in order_version_rows("cargo", list(package.versions))
