@@ -8,13 +8,14 @@ import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-import orjson
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
+
+from app.core import jsonio
 
 from ...config import settings
 from ...core.deps import Identity, client_ip, require_admin
@@ -655,7 +656,7 @@ async def stream_downloads(
 
                 if rows:
                     cursor = rows[-1].id
-                    payload = orjson.dumps([_download_row(r, scores) for r in rows]).decode()
+                    payload = jsonio.dumps([_download_row(r, scores) for r in rows]).decode()
                     yield f"event: downloads\ndata: {payload}\n\n"
                     last_sent = time.monotonic()
                 elif time.monotonic() - last_sent > STREAM_HEARTBEAT_SECONDS:

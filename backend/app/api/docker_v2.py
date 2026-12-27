@@ -284,9 +284,9 @@ async def _dispatch(
         headers = _headers({"Content-Type": "application/vnd.oci.image.index.v1+json"})
         if artifact_type:
             headers["OCI-Filters-Applied"] = "artifactType"
-        import orjson
+        from app.core import jsonio
 
-        return Response(orjson.dumps(body), headers=headers, media_type=headers["Content-Type"])
+        return Response(jsonio.dumps(body), headers=headers, media_type=headers["Content-Type"])
     raise RegistryError("UNSUPPORTED", f"{method} is not supported here", status=405)
 
 

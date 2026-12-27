@@ -22,7 +22,7 @@ from datetime import datetime
 from typing import Any, ClassVar
 from urllib.parse import quote, urlsplit
 
-import orjson
+from app.core import jsonio
 
 from ..core.naming import cargo_crate_filename, cargo_index_path, normalize_cargo_name
 from .base import (
@@ -118,11 +118,11 @@ class CargoProvider(UpstreamProvider):
         try:
             resp = await self.request("GET", f"{self.base_url}/config.json")
             if resp.status_code < 400:
-                doc = orjson.loads(resp.content)
+                doc = jsonio.loads(resp.content)
                 if isinstance(doc, dict):
                     self._config = doc
                     return doc
-        except (UpstreamError, orjson.JSONDecodeError, ValueError):
+        except (UpstreamError, jsonio.JSONDecodeError, ValueError):
             log.debug("no usable config.json on %s", self.name, exc_info=True)
         self._config = {}
         return self._config
@@ -244,8 +244,8 @@ class CargoProvider(UpstreamProvider):
             if not line:
                 continue
             try:
-                obj = orjson.loads(line)
-            except orjson.JSONDecodeError:
+                obj = jsonio.loads(line)
+            except jsonio.JSONDecodeError:
                 log.warning("skipping unparseable index line")
                 continue
             if isinstance(obj, dict):

@@ -952,10 +952,10 @@ async def referrers(
                 raw = None
                 ttl = settings.docker_negative_cache_ttl_seconds
             if raw:
-                import orjson
+                from app.core import jsonio
 
                 with contextlib.suppress(Exception):
-                    doc = orjson.loads(raw)
+                    doc = jsonio.loads(raw)
                     for entry in doc.get("manifests") or []:
                         if isinstance(entry, dict) and is_digest(str(entry.get("digest"))):
                             manifests.append(entry)
