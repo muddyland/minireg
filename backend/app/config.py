@@ -67,8 +67,10 @@ class Settings(BaseSettings):
     # Largest publish body accepted, checked against Content-Length before the
     # body is read. npm sends the tarball base64-encoded inside a JSON
     # document, so the wire size is ~1.4x the tarball and the peak resident
-    # cost is several times that again.
-    max_publish_bytes: int = 256 * 1024 * 1024
+    # cost is several times that again. 160 MiB keeps a publish with a large
+    # tarball under the 1536m container memory default; a README that fills
+    # the body can still pass it (#7). 256 MiB did not.
+    max_publish_bytes: int = 160 * 1024 * 1024
     # Largest upstream metadata document (packument, simple page, index file)
     # we will buffer. Public packuments top out around 40 MB today.
     max_metadata_bytes: int = 96 * 1024 * 1024

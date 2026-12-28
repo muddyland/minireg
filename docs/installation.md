@@ -198,11 +198,11 @@ server {
     ssl_certificate     /etc/ssl/certs/registry.pem;
     ssl_certificate_key /etc/ssl/private/registry.key;
 
-    # Publishes are large. Match MAX_PUBLISH_BYTES (256 MB default) rather
+    # Publishes are large. Match MAX_PUBLISH_BYTES (160 MB default) rather
     # than removing the limit: the app rejects an oversized body on
     # Content-Length before reading it, and a proxy that lets an unbounded
     # one through just moves the memory problem upstream.
-    client_max_body_size 256m;
+    client_max_body_size 160m;
     proxy_read_timeout 300s;
     proxy_buffering off;
 
@@ -222,7 +222,7 @@ server {
 registry.example.com {
     reverse_proxy 127.0.0.1:8000
     request_body {
-        max_size 256MB
+        max_size 160MB
     }
 }
 ```
