@@ -91,7 +91,7 @@ async def test_figures_are_identical_before_during_and_after_the_rollup(db):
     assert await figures() == before
 
     async with db_module.session_scope() as session:
-        result = await rollup.run_rollup(session, now=NOW + timedelta(hours=1))
+        result = await rollup.run_rollup(session, now=rollup.today() + timedelta(hours=12))
     # Everything but today, which has not closed.
     assert result["days"] == 2
     assert await figures() == before
@@ -107,11 +107,11 @@ async def test_a_first_run_backfills_and_a_rerun_changes_nothing(db):
     await seed()
     before = await figures()
     async with db_module.session_scope() as session:
-        first = await rollup.run_rollup(session)
+        first = await rollup.run_rollup(session, now=rollup.today() + timedelta(hours=12))
     assert first["days"] == 4
     async with db_module.session_scope() as session:
         rows = (await session.execute(select(func.count(DownloadDaily.id)))).scalar_one()
-        again = await rollup.run_rollup(session)
+        again = await rollup.run_rollup(session, now=rollup.today() + timedelta(hours=12))
         rows_again = (await session.execute(select(func.count(DownloadDaily.id)))).scalar_one()
     assert again["days"] == 0
     assert rows == rows_again
@@ -136,7 +136,7 @@ async def test_rolling_a_day_twice_replaces_it(db):
 async def test_distinct_users_ignore_anonymous_requests(db):
     await seed()
     async with db_module.session_scope() as session:
-        await rollup.run_rollup(session)
+        await rollup.run_rollup(session, now=rollup.today() + timedelta(hours=12))
         top = await rollup.top_packages(session, 7, 10, ecosystem=None, kind=None)
     users = {(r["ecosystem"], r["name"]): r["distinct_users"] for r in top}
     # Users 1 and 2 only ever come from npm (i % 3 != 0); every pypi request
@@ -157,7 +157,7 @@ async def test_a_day_is_not_rolled_until_it_has_settled(db):
 
 async def test_an_empty_log_sets_a_starting_point(db):
     async with db_module.session_scope() as session:
-        result = await rollup.run_rollup(session)
+        result = await rollup.run_rollup(session, now=rollup.today() + timedelta(hours=12))
         mark = await rollup.rolled_through(session)
     assert result == {"days": 0}
     assert mark == rollup.today() - timedelta(days=1)
