@@ -333,6 +333,7 @@ class TestUploadLimits:
             headers={"content-length": str(settings.max_publish_bytes + 1)},
         )
         assert response.status_code == 413
+        assert f"over the {settings.max_publish_bytes} byte limit" in response.json()["error"]
 
 
 # Built from code points so the file itself stays ASCII: the whole point is
