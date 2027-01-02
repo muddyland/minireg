@@ -163,7 +163,14 @@ class TestPinning:
             self.calls.append(host)
             return "stream"
 
-    async def test_guard_pins_and_the_backend_connects_only_there(self, private_blocked):
+    async def test_guard_pins_and_the_backend_connects_only_there(
+        self, private_blocked, monkeypatch
+    ):
+        # Pinning only happens on a direct connection: with a proxy the
+        # environment routes the URL through, guard_url leaves resolution to
+        # the proxy and pins nothing (netguard.guard_url). Isolate the test
+        # from any inherited HTTP(S)_PROXY so it tests the direct path.
+        monkeypatch.setattr(netguard, "proxy_for", lambda url: None)
         backend = PinnedBackend()
         backend._inner = inner = self.Inner()
         await netguard.guard_url(f"{REG}/x", upstream_url=REG, backend=backend)
