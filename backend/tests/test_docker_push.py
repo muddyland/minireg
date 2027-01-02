@@ -168,12 +168,23 @@ class TestPush:
         resp = await push_image(client, "local/team/app", "c", img, headers, chunked=True)
         assert resp.status_code == 201
 
-    async def test_monolithic_post(self, docker_env):
+    @pytest.mark.parametrize("streamed", [False, True])
+    async def test_monolithic_post(self, docker_env, streamed):
         client, _ = docker_env
         token = await make_user()
         headers = await bearer(client, "repository:local/team/app:push", token)
         data = b"monolith" * 100
-        resp = await client.post(f"/v2/local/team/app/blobs/uploads/?digest={sha(data)}", content=data, headers=headers)
+
+        async def chunks():
+            yield data[:400]
+            yield data[400:]
+
+        resp = await client.post(
+            f"/v2/local/team/app/blobs/uploads/?digest={sha(data)}",
+            content=chunks() if streamed else data,
+            headers=headers,
+        )
+        assert ("content-length" not in resp.request.headers) == streamed
         assert resp.status_code == 201
         assert resp.headers["docker-content-digest"] == sha(data)
 

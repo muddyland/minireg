@@ -31,6 +31,7 @@ from .api import pypi as pypi_api
 from .api import search as search_api
 from .api.admin import router as admin_router
 from .config import settings
+from .core.body_limit import BodyLimitMiddleware, BodyTooLarge
 from .core.cache import close_redis, init_redis
 from .core.deps import Identity, check_trusted_proxy_config, require_admin, resolve_identity
 from .core.metrics import COUNTERS
@@ -421,10 +422,28 @@ if settings.environment == "dev":
 check_trusted_proxy_config()
 
 
-#: Paths that accept a package upload. Everything else gets a much smaller
-#: ceiling, because nothing else has a legitimate reason to be large.
-_UPLOAD_METHODS = {"PUT", "POST"}
 _SMALL_BODY_LIMIT = 2 * 1024 * 1024
+
+
+def _body_limit_for_path(path: str) -> int:
+    if path.startswith("/v2/"):
+        # OCI uploads also have a cumulative layer limit and a separate manifest cap.
+        return settings.docker_max_blob_bytes
+    if path.startswith("/api/docker/scanner/"):
+        from .docker.scanning import MAX_REPORT_BYTES
+
+        return MAX_REPORT_BYTES
+    if path.startswith(("/npm/", "/pypi/")):
+        return settings.max_publish_bytes
+    return _SMALL_BODY_LIMIT
+
+
+app.add_middleware(BodyLimitMiddleware, limit_for_path=_body_limit_for_path)
+
+
+@app.exception_handler(BodyTooLarge)
+async def body_too_large(request: Request, exc: BodyTooLarge) -> JSONResponse:
+    return exc.response()
 
 
 #: Counters an operator can scrape. Kept as a name here for compatibility;
@@ -478,50 +497,6 @@ async def access_log(request: Request, call_next):
         duration_ms,
     )
     return response
-
-
-@app.middleware("http")
-async def limit_body_size(request: Request, call_next):
-    """Reject oversized bodies on Content-Length, before anything reads them.
-
-    An npm publish arrives as one JSON document with the tarball base64'd
-    inside it, so the handler holds the raw bytes, the parsed string and the
-    decoded tarball at once -- roughly four times the artifact. The size check
-    used to happen after all of that, against a 1 GiB ceiling, which made a
-    single authenticated publisher able to push the container past its memory
-    limit and take every in-flight download down with it.
-
-    A chunked request has no Content-Length; those are bounded by the reverse
-    proxy's own limit, which the shipped nginx config sets.
-    """
-    if request.method in _UPLOAD_METHODS:
-        raw_length = request.headers.get("content-length")
-        if raw_length and raw_length.isdigit():
-            length = int(raw_length)
-            path = request.url.path
-            if path.startswith("/v2/"):
-                # Layer uploads. Manifests have their own, much smaller cap,
-                # enforced by the handler while it reads.
-                limit = settings.docker_max_blob_bytes
-            elif path.startswith("/api/docker/scanner/"):
-                from .docker.scanning import MAX_REPORT_BYTES
-
-                limit = MAX_REPORT_BYTES
-            elif path.startswith(("/npm/", "/pypi/")):
-                limit = settings.max_publish_bytes
-            else:
-                limit = _SMALL_BODY_LIMIT
-            if length > limit:
-                return JSONResponse(
-                    {
-                        "error": (
-                            f"request body is {length} bytes, over the "
-                            f"{limit} byte limit"
-                        )
-                    },
-                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                )
-    return await call_next(request)
 
 
 @app.middleware("http")

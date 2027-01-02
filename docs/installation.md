@@ -198,10 +198,9 @@ server {
     ssl_certificate     /etc/ssl/certs/registry.pem;
     ssl_certificate_key /etc/ssl/private/registry.key;
 
-    # Publishes are large. Match MAX_PUBLISH_BYTES (160 MB default) rather
-    # than removing the limit: the app rejects an oversized body on
-    # Content-Length before reading it, and a proxy that lets an unbounded
-    # one through just moves the memory problem upstream.
+    # Cap each request at the proxy as well as in the app. This example
+    # matches MAX_PUBLISH_BYTES (160 MiB); raise it if you accept larger
+    # requests, such as single-request OCI layer uploads.
     client_max_body_size 160m;
     proxy_read_timeout 300s;
     proxy_buffering off;
@@ -236,8 +235,15 @@ labels:
   - traefik.enable=true
   - traefik.http.routers.minireg.rule=Host(`registry.example.com`)
   - traefik.http.routers.minireg.tls=true
+  - traefik.http.routers.minireg.middlewares=minireg-body-limit
+  - traefik.http.middlewares.minireg-body-limit.buffering.maxrequestbodybytes=167772160
   - traefik.http.services.minireg.loadbalancer.server.port=8000
 ```
+
+Traefik buffers request bodies with this middleware and rejects any request
+over 160 MiB. This example matches `MAX_PUBLISH_BYTES`. Set the proxy limit
+to fit the largest request you intend to accept, including OCI upload requests
+if you accept layers in larger chunks or in a single request.
 
 Then set `PUBLIC_URL=https://registry.example.com` and, if the proxy is on the
 same host, leave `BIND_ADDRESS=127.0.0.1` so the app is not directly reachable.
@@ -261,9 +267,10 @@ bridge. Bind to `0.0.0.0` on a LAN without clearing it and every machine on
 that LAN is treated as a trusted proxy, free to set its own address in a
 header — and with it, its own rate-limit bucket and audit trail.
 
-There is no TLS in the app itself. Over plain HTTP, API tokens travel in
-cleartext — `pip` in particular puts the token in the index URL. Use a proxy
-with TLS for anything beyond a trusted LAN.
+Do not expose the app directly outside a trusted LAN. There is no TLS in the
+app itself, so API tokens travel in cleartext over HTTP. The app limits the
+bodies it reads, but a reverse proxy can reject oversized requests before they
+reach the app. Use a TLS reverse proxy with a request body limit.
 
 ### The trusted-gateway log lines
 
