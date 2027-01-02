@@ -48,7 +48,7 @@ FILETYPE_FOR_EXTENSION = {".whl": "bdist_wheel", ".tar.gz": "sdist"}
 ALLOWED_EXTENSIONS = tuple(FILETYPE_FOR_EXTENSION)
 VALID_FILETYPES = frozenset(FILETYPE_FOR_EXTENSION.values())
 
-# Mirrors the transport-level cap in main.limit_body_size.
+# Mirrors the transport-level cap in the request body middleware.
 MAX_FILE_BYTES = settings.max_publish_bytes
 
 # Fields that may appear more than once in the form.

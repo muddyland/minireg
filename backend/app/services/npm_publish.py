@@ -30,9 +30,8 @@ from .storage import Digests
 
 log = logging.getLogger(__name__)
 
-# npm's own cap; anything larger is almost certainly a mistake.
-# Mirrors the transport-level cap in main.limit_body_size. Kept as a second
-# line of defence for a chunked request, which carries no Content-Length.
+# Also cap the attachment when validating the document, independently of
+# the HTTP request body middleware.
 MAX_ATTACHMENT_BYTES = settings.max_publish_bytes
 
 

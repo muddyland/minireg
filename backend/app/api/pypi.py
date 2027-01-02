@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import jsonio
 
 from ..config import settings
+from ..core.body_limit import BodyTooLarge
 from ..core.cache import cache_get_json, cache_set_json
 from ..core.deps import Identity, client_ip, rate_limited_publish, rate_limited_read
 from ..core.naming import normalize_pypi_name, pypi_versions_equal
@@ -467,6 +468,8 @@ async def upload(
 ) -> Response:
     try:
         form = await request.form()
+    except BodyTooLarge:
+        raise
     except Exception:
         return upload_error("could not parse the multipart form", status.HTTP_400_BAD_REQUEST)
 

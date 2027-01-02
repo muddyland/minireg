@@ -13,12 +13,33 @@ from datetime import UTC, datetime
 from sqlalchemy import update
 
 from app import db as db_module
+from app.config import settings
 from app.models import Ecosystem, Package, PackageFile, PackageVersion, RetiredVersion, Setting
 from app.services.policy import invalidate_policy_cache
 
 from .test_integration import app_client, basic_auth  # noqa: F401
 
 JSON = {"accept": "application/vnd.pypi.simple.v1+json"}
+
+
+async def test_streamed_multipart_respects_publish_limit(app_client, monkeypatch):  # noqa: F811
+    prefix = (
+        b'--sample\r\nContent-Disposition: form-data; name="content"; '
+        b'filename="example.whl"\r\n\r\n'
+    )
+    monkeypatch.setattr(settings, "max_publish_bytes", len(prefix) + 4)
+
+    async def chunks():
+        yield prefix
+        yield b"sample"
+        yield b"\r\n--sample--\r\n"
+
+    response = await app_client.post(
+        "/pypi/legacy/",
+        headers={**basic_auth(app_client), "content-type": "multipart/form-data; boundary=sample"},
+        content=chunks(),
+    )
+    assert response.status_code == 413
 
 
 def build_wheel(name: str, version: str, *, metadata: str | None = None) -> bytes:
